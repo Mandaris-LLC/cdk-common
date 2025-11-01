@@ -77,7 +77,7 @@ export class LogErrorAlarmStack extends Construct {
             functionName: `${props.displayName}-LogErrorAlarmHandler`,
             memorySize: 1024,
             timeout: cdk.Duration.seconds(60),
-            entry: `${__dirname}/../../lambda/alarm-email/index.ts`,
+            entry: `${__dirname}/../lambda/alarm-email/index.ts`,
             handler: 'handler',
             environment: {
                 LOG_GROUP_NAME: props.logGroupName,
