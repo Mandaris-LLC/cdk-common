@@ -1,0 +1,42 @@
+{
+  "name": "cdk-common",
+  "version": "0.1.0",
+  "bin": {
+    "fc-infrastructure": "bin/fc-infrastructure.js"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "eslint --ext .ts lib bin test",
+    "lint:fix": "eslint --ext .ts lib bin test --fix",
+    "postinstall": "patch-package"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "^3.922.0",
+    "@aws-sdk/client-secrets-manager": "^3.922.0",
+    "@aws-sdk/client-ses": "^3.922.0",
+    "@aws-sdk/client-ssm": "^3.922.0",
+    "@types/node": "10.17.27",
+    "@typescript-eslint/eslint-plugin": "5.59.11",
+    "@typescript-eslint/parser": "5.59.11",
+    "eslint": "8.42.0",
+    "eslint-config-prettier": "8.8.0",
+    "eslint-plugin-prettier": "4.2.1",
+    "eslint-plugin-simple-import-sort": "10.0.0",
+    "eslint-plugin-unused-imports": "2.0.0",
+    "husky": "8.0.0",
+    "prettier": "2.8.8",
+    "ts-node": "9.0.0",
+    "typescript": "~3.9.7",
+    "aws-cdk-lib": "2.183.0"
+  },
+  "peerDependencies": {
+    "aws-cdk-lib": "2.183.0"
+  },
+  "dependencies": {
+    "constructs": "10.0.0",
+    "lodash": "^4.17.21",
+    "patch-package": "^8.0.0",
+    "postinstall-postinstall": "^2.1.0",
+    "source-map-support": "0.5.16"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "singleQuote": true,
+  "trailingComma": "none",
+  "printWidth": 160,
+  "useTabs": false,
+  "semi": true,
+  "endOfLine": "auto",
+  "tabWidth": 4
+}
