@@ -365,10 +365,11 @@ function makeEmailHtml(args: {
     surroundUrl?: string;
 }) {
     const htmlRowsTable = rowsToHtml(args.rows);
-    const htmlRowsCards = rowsToCardsHtml(args.rows); // NEW
-    const surroundBtn = args.surroundUrl
-        ? `<p style="margin:12px 0;"><a href="${args.surroundUrl}" style="display:inline-block;padding:10px 14px;text-decoration:none;border:1px solid #ddd;border-radius:8px;">Request surrounding logs (±15m)</a></p>`
-        : '';
+    const htmlRowsCards = rowsToCardsHtml(args.rows);
+
+    const alarmTime = new Date(args.alarmTimeMs);
+    const utc = alarmTime.toISOString();
+    const pst = alarmTime.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' });
 
     return `
 <!doctype html>
@@ -377,66 +378,87 @@ function makeEmailHtml(args: {
   <meta http-equiv="x-ua-compatible" content="ie=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    /* Desktop-first styles */
-    .container { max-width: 960px; margin: 0 auto; padding: 8px 12px; }
+    /* Layout & base */
+    .container { max-width:960px;margin:0 auto;padding:16px 20px; }
     .muted { color:#666; }
-    .log-table { border-collapse:collapse; width:100%; font-size:13px; table-layout: fixed; }
-    .log-table th, .log-table td { text-align:left; padding:8px; border:1px solid #e5e5e5; vertical-align:top; }
+    .section-title { margin:18px 0 10px; }
+    .content { background:#fff;border:1px solid #eaeaea;border-radius:12px;padding:16px; }
+
+    /* Buttons (email-safe) */
+    .btn-row { margin:14px 0 10px; display:flex; flex-wrap:wrap; gap:10px; }
+    .btn { display:inline-block;padding:11px 16px;border-radius:10px;text-decoration:none;
+           font-weight:600; border:1px solid transparent; line-height:1;
+           text-align:center; box-sizing:border-box; word-break:break-word; }
+    .btn-primary { background:#2563eb;color:#fff;border-color:#2563eb; }
+    .btn-secondary { background:#f8fafc;color:#0f172a;border-color:#e5e7eb; }
+
+    /* Table */
+    .log-table-wrap { overflow-x:auto; }
+    .log-table { border-collapse:collapse; width:100%; font-size:13px; table-layout:fixed; }
+    .log-table th, .log-table td { text-align:left; padding:10px; border:1px solid #e5e5e5; vertical-align:top; }
+    .log-table th { background:#f6f7f9; font-weight:700; }
     .nowrap { white-space:nowrap; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-    .pre { white-space:pre-wrap; word-break:break-word; overflow-wrap: anywhere; }
-    .section-title { margin:16px 0 8px; }
+    .pre { white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
 
-    /* Hide cards on desktop, show table */
+    /* Mobile card view (hidden on desktop) */
     .mobile-cards { display:none; }
 
     /* Mobile overrides */
-    @media only screen and (max-width: 520px) {
-      .container { padding: 8px; }
-      .log-table-wrap { display:none !important; }   /* hide table on small screens */
+    @media only screen and (max-width:520px) {
+      .container { padding:12px; }
+      .content { padding:12px; border-radius:10px; }
+      .btn-row { flex-direction:column; }
+      .btn { width:100%; }
+      .log-table-wrap { display:none !important; }
       .mobile-cards { display:block !important; }
-      .card { border:1px solid #e5e5e5; border-radius:10px; padding:10px; margin:10px 0; }
+      .card { border:1px solid #e5e5e5; border-radius:10px; padding:12px; margin:10px 0; background:#fff; }
       .card-row { margin:6px 0; }
       .label { font-weight:600; display:block; margin-bottom:2px; }
       .mono { font-size:12px; line-height:1.35; }
       a { word-break:break-word; }
-      .btn { display:inline-block; padding:10px 14px; text-decoration:none; border:1px solid #ddd; border-radius:8px; }
     }
   </style>
 </head>
-<body style="margin:0;padding:0;">
+<body style="margin:0;padding:0;background:#f6f7fb;">
   <div class="container" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;">
-    <h2 style="margin:0 0 8px 0;">${escapeHtml(args.displayName)} — CloudWatch Logs</h2>
-    <p><strong>Context:</strong> ${escapeHtml(args.alarmName)}</p>
-    <p><strong>Reason:</strong> ${escapeHtml(args.reason)}</p>
-    <p><strong>Center time (UTC):</strong> ${new Date(args.alarmTimeMs).toISOString()}</p>
-    <p><a href="${args.insightsUrl}">Open in CloudWatch Logs Insights</a></p>
-    ${surroundBtn}
+    <h2 style="margin:14px 0 10px;">${escapeHtml(args.displayName)} — CloudWatch Logs</h2>
+    <div class="content">
+      <p style="margin:0 0 6px;"><strong>Context:</strong> ${escapeHtml(args.alarmName)}</p>
+      <p style="margin:0 0 2px;"><strong>Time (UTC):</strong> ${utc}</p>
+      <p style="margin:0 0 8px;"><strong>Time (PST):</strong> ${pst}</p>
 
-    <h3 class="section-title">Recent matching log lines (top ${args.rows.length})</h3>
+      <!-- Buttons -->
+      <div class="btn-row">
+        <a class="btn btn-primary" href="${args.insightsUrl}">Open in CloudWatch Logs Insights</a>
+        ${args.surroundUrl ? `<a class="btn btn-secondary" href="${args.surroundUrl}">Request surrounding logs (±15m)</a>` : ``}
+      </div>
 
-    <!-- Desktop table -->
-    <div class="log-table-wrap">
-      <table class="log-table" role="table" cellpadding="0" cellspacing="0">
-        <thead>
-          <tr>
-            <th class="nowrap">@timestamp</th>
-            <th>@message</th>
-            <th class="nowrap">@logStream</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${htmlRowsTable || '<tr><td colspan="3" style="padding:8px;">No lines found in window.</td></tr>'}
-        </tbody>
-      </table>
+      <h3 class="section-title">Recent matching log lines (top ${args.rows.length})</h3>
+
+      <!-- Desktop table -->
+      <div class="log-table-wrap">
+        <table class="log-table" role="table" cellpadding="0" cellspacing="0">
+          <thead>
+            <tr>
+              <th class="nowrap">@timestamp</th>
+              <th>@message</th>
+              <th class="nowrap">@logStream</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${htmlRowsTable || '<tr><td colspan="3" style="padding:10px;">No lines found in window.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile stacked cards -->
+      <div class="mobile-cards" aria-hidden="false">
+        ${htmlRowsCards || '<div class="card">No lines found in window.</div>'}
+      </div>
+
+      <p class="muted" style="margin-top:12px;">Window width: ~${args.lookbackMinutes} minutes.</p>
     </div>
-
-    <!-- Mobile stacked cards -->
-    <div class="mobile-cards" aria-hidden="false">
-      ${htmlRowsCards || '<div class="card">No lines found in window.</div>'}
-    </div>
-
-    <p class="muted" style="margin-top:12px;">Window width: ~${args.lookbackMinutes} minutes.</p>
   </div>
 </body>
 </html>`;
