@@ -116,8 +116,8 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
         const minutes = '15';
         const ts = String(Math.floor(alarmTimeMs / 1000));
         const exp = String(Math.floor(Date.now() / 1000) + 3 * 24 * 3600);
-        const params = { mode: 'surroundPage', ts, minutes, exp };
-        const sig = signParams(secret, params);
+        const paramsToSign = { ts, minutes, exp };
+        const sig = signParams(secret, paramsToSign);
         surroundUrl = `${fnUrl}?mode=surroundPage&ts=${ts}&minutes=${minutes}&exp=${exp}&sig=${sig}`;
     }
 
@@ -245,7 +245,7 @@ async function handleSurroundPost(payload: { ts?: string; minutes?: string; exp?
     const secret = await getLinkSecret();
     if (!secret) return json(500, { error: 'Link signing secret not configured' });
 
-    const valid = verifySignature(secret, { mode: 'surround', ts, minutes, exp }, sig);
+    const valid = verifySignature(secret, { ts, minutes, exp }, sig);
     if (!valid) return json(403, { error: 'Invalid signature' });
 
     const center = Number(ts);
