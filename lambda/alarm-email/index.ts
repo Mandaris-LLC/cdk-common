@@ -98,13 +98,7 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
     const endTime = Math.floor(alarmTimeMs / 1000);
     const startTime = endTime - LOOKBACK_MINUTES * 60;
 
-    const rows = await runLogsQueryWithRetryUntilResults(
-        LOG_GROUP_NAME,
-        startTime,
-        endTime,
-        queryString,
-        context
-    );
+    const rows = await runLogsQueryWithRetryUntilResults(LOG_GROUP_NAME, startTime, endTime, queryString, context);
 
     const insightsUrl = buildLogsInsightsUrl({
         region: process.env.AWS_REGION || 'us-east-1',
@@ -280,32 +274,82 @@ function makeEmailHtml(args: {
     lookbackMinutes: number;
     surroundUrl?: string;
 }) {
-    const htmlRows = rowsToHtml(args.rows);
-    const surroundBtn = args.surroundUrl ? `<p><a href="${args.surroundUrl}">Request surrounding logs (±15m)</a></p>` : '';
+    const htmlRowsTable = rowsToHtml(args.rows);
+    const htmlRowsCards = rowsToCardsHtml(args.rows); // NEW
+    const surroundBtn = args.surroundUrl
+        ? `<p style="margin:12px 0;"><a href="${args.surroundUrl}" style="display:inline-block;padding:10px 14px;text-decoration:none;border:1px solid #ddd;border-radius:8px;">Request surrounding logs (±15m)</a></p>`
+        : '';
 
     return `
-<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;">
-  <h2 style="margin:0 0 8px 0;">${escapeHtml(args.displayName)} — CloudWatch Logs</h2>
-  <p><strong>Context:</strong> ${escapeHtml(args.alarmName)}</p>
-  <p><strong>Reason:</strong> ${escapeHtml(args.reason)}</p>
-  <p><strong>Center time (UTC):</strong> ${new Date(args.alarmTimeMs).toISOString()}</p>
-  <p><a href="${args.insightsUrl}">Open in CloudWatch Logs Insights</a></p>
-  ${surroundBtn}
-  <h3 style="margin:16px 0 8px;">Recent matching log lines (top ${args.rows.length})</h3>
-  <table border="1" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:13px;">
-    <thead>
-      <tr>
-        <th style="text-align:left;padding:4px 8px;">@timestamp</th>
-        <th style="text-align:left;padding:4px 8px;">@message</th>
-        <th style="text-align:left;padding:4px 8px;">@logStream</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${htmlRows || '<tr><td colspan="3" style="padding:8px;">No lines found in window.</td></tr>'}
-    </tbody>
-  </table>
-  <p style="margin-top:12px;color:#666;">Window width: ~${args.lookbackMinutes} minutes.</p>
-</div>`;
+<!doctype html>
+<html>
+<head>
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    /* Desktop-first styles */
+    .container { max-width: 960px; margin: 0 auto; padding: 8px 12px; }
+    .muted { color:#666; }
+    .log-table { border-collapse:collapse; width:100%; font-size:13px; table-layout: fixed; }
+    .log-table th, .log-table td { text-align:left; padding:8px; border:1px solid #e5e5e5; vertical-align:top; }
+    .nowrap { white-space:nowrap; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .pre { white-space:pre-wrap; word-break:break-word; overflow-wrap: anywhere; }
+    .section-title { margin:16px 0 8px; }
+
+    /* Hide cards on desktop, show table */
+    .mobile-cards { display:none; }
+
+    /* Mobile overrides */
+    @media only screen and (max-width: 520px) {
+      .container { padding: 8px; }
+      .log-table-wrap { display:none !important; }   /* hide table on small screens */
+      .mobile-cards { display:block !important; }
+      .card { border:1px solid #e5e5e5; border-radius:10px; padding:10px; margin:10px 0; }
+      .card-row { margin:6px 0; }
+      .label { font-weight:600; display:block; margin-bottom:2px; }
+      .mono { font-size:12px; line-height:1.35; }
+      a { word-break:break-word; }
+      .btn { display:inline-block; padding:10px 14px; text-decoration:none; border:1px solid #ddd; border-radius:8px; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;">
+  <div class="container" style="font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;">
+    <h2 style="margin:0 0 8px 0;">${escapeHtml(args.displayName)} — CloudWatch Logs</h2>
+    <p><strong>Context:</strong> ${escapeHtml(args.alarmName)}</p>
+    <p><strong>Reason:</strong> ${escapeHtml(args.reason)}</p>
+    <p><strong>Center time (UTC):</strong> ${new Date(args.alarmTimeMs).toISOString()}</p>
+    <p><a href="${args.insightsUrl}">Open in CloudWatch Logs Insights</a></p>
+    ${surroundBtn}
+
+    <h3 class="section-title">Recent matching log lines (top ${args.rows.length})</h3>
+
+    <!-- Desktop table -->
+    <div class="log-table-wrap">
+      <table class="log-table" role="table" cellpadding="0" cellspacing="0">
+        <thead>
+          <tr>
+            <th class="nowrap">@timestamp</th>
+            <th>@message</th>
+            <th class="nowrap">@logStream</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${htmlRowsTable || '<tr><td colspan="3" style="padding:8px;">No lines found in window.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile stacked cards -->
+    <div class="mobile-cards" aria-hidden="false">
+      ${htmlRowsCards || '<div class="card">No lines found in window.</div>'}
+    </div>
+
+    <p class="muted" style="margin-top:12px;">Window width: ~${args.lookbackMinutes} minutes.</p>
+  </div>
+</body>
+</html>`;
 }
 
 function rowsToHtml(rows: Record<string, string>[]) {
@@ -316,10 +360,35 @@ function rowsToHtml(rows: Record<string, string>[]) {
             const msgHtml = renderMessageHtml(r['@message'] || '');
             return `
 <tr>
-  <td style="white-space:nowrap;padding:4px 8px;">${ts}</td>
-  <td style="padding:4px 8px;">${msgHtml}</td>
-  <td style="white-space:nowrap;padding:4px 8px;">${stream}</td>
+  <td class="nowrap" style="white-space:nowrap;padding:8px;">${ts}</td>
+  <td style="padding:8px;">${msgHtml}</td>
+  <td class="nowrap" style="white-space:nowrap;padding:8px;">${stream}</td>
 </tr>`;
+        })
+        .join('');
+}
+
+function rowsToCardsHtml(rows: Record<string, string>[]) {
+    return rows
+        .map((r) => {
+            const ts = escapeHtml(r['@timestamp'] || '');
+            const stream = escapeHtml(r['@logStream'] || '');
+            const msgHtml = renderMessageHtml(r['@message'] || '');
+            return `
+<div class="card">
+  <div class="card-row">
+    <span class="label">@timestamp</span>
+    <div class="mono">${ts}</div>
+  </div>
+  <div class="card-row">
+    <span class="label">@message</span>
+    <div class="mono pre">${msgHtml}</div>
+  </div>
+  <div class="card-row">
+    <span class="label">@logStream</span>
+    <div class="mono">${stream}</div>
+  </div>
+</div>`;
         })
         .join('');
 }
@@ -331,17 +400,14 @@ function renderMessageHtml(msg: string): string {
         const pretty = tryPrettyJson(candidate);
         if (pretty) {
             const prettyEsc = escapeHtml(pretty);
-            const rawEsc = escapeHtml(truncate(msg, 1000));
             return `
 <div>
   <div style="font-weight:600;margin-bottom:4px;">JSON</div>
-  <pre style="margin:0;font-family:monospace;white-space:pre-wrap;">${prettyEsc}</pre>
-  <div style="font-weight:600;margin:8px 0 4px;">Raw</div>
-  <pre style="margin:0;font-family:monospace;white-space:pre-wrap;">${rawEsc}</pre>
+  <pre class="mono pre" style="margin:0;">${prettyEsc}</pre>
 </div>`;
         }
     }
-    return `<pre style="margin:0;font-family:monospace;white-space:pre-wrap;">${escapeHtml(truncate(msg ?? '', 1000))}</pre>`;
+    return `<pre class="mono pre" style="margin:0;">${escapeHtml(truncate(msg ?? '', 1000))}</pre>`;
 }
 
 function extractJsonCandidate(s: string): string | null {

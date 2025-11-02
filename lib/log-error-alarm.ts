@@ -83,7 +83,7 @@ export class LogErrorAlarmStack extends Construct {
                 LOG_GROUP_NAME: props.logGroupName,
                 DISPLAY_NAME: props.displayName.replace(/-/g, ' '),
                 NOTIFY_EMAIL: props.notifcationEmail,
-                EMAIL_FRPOM: `AWS ${props.displayName.replace(/-/g, ' ')} <no-reply@${props.domain}>`,
+                EMAIL_FRPOM: `${props.displayName.replace(/-/g, ' ')} <no-reply@${props.domain}>`,
                 IGNORE_PATTERNS: JSON.stringify(props.ignorePatterns ?? []),
                 LOOKBACK_MINUTES: String(props.lookbackMinutes ?? 5),
                 FUNCTION_URL_PARAM: urlParameterName
