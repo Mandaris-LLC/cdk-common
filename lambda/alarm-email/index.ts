@@ -226,7 +226,7 @@ async function handleHttp(event: LambdaUrlEvent) {
     }
 
     // Handle actual log request (POST from button)
-    if (q.mode === 'surround' && method === 'POST') {
+    if (q.mode === 'surround' && event.body) {
         const body = typeof event.body === 'string' ? JSON.parse(event.body) : {};
         return handleSurroundPost(body);
     }
