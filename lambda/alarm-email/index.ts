@@ -116,7 +116,7 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
         const minutes = '15';
         const ts = String(Math.floor(alarmTimeMs / 1000));
         const exp = String(Math.floor(Date.now() / 1000) + 3 * 24 * 3600);
-        const params = { mode: 'surround', ts, minutes, exp };
+        const params = { mode: 'surroundPage', ts, minutes, exp };
         const sig = signParams(secret, params);
         surroundUrl = `${fnUrl}?mode=surroundPage&ts=${ts}&minutes=${minutes}&exp=${exp}&sig=${sig}`;
     }
