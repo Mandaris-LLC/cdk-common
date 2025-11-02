@@ -235,11 +235,8 @@ async function handleHttp(event: LambdaUrlEvent) {
 }
 
 // ------- Function URL (HTTP) mode: ?mode=surround -------
-async function handleSurroundPost(event: LambdaUrlEvent) {
-    const q = event.queryStringParameters || {};
-    if (q.mode !== 'surround') return json(400, { error: 'Unsupported mode' });
-
-    const { ts, minutes = '15', exp, sig } = q;
+async function handleSurroundPost(payload: { ts?: string; minutes?: string; exp?: string; sig?: string }) {
+    const { ts, minutes = '15', exp, sig } = payload || {};
     if (!ts || !exp || !sig) return json(400, { error: 'Missing parameters' });
 
     const now = Math.floor(Date.now() / 1000);
