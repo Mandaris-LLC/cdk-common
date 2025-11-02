@@ -73,7 +73,7 @@ async function getFunctionUrl(): Promise<string | null> {
 // ------- Handler -------
 export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { getRemainingTimeInMillis: () => number }) => {
     // Function URL path (HTTP GET)
-    if ('requestContext' in event && event.requestContext?.http?.method === 'GET') {
+    if ('requestContext' in event && event.requestContext?.http?.method) {
         return handleHttp(event as LambdaUrlEvent);
     }
 
