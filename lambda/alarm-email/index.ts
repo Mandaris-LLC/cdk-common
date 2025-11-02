@@ -47,6 +47,7 @@ type LambdaUrlEvent = {
     version: '2.0';
     routeKey: string;
     rawQueryString?: string;
+    body?: string;
     queryStringParameters?: Record<string, string>;
     requestContext?: { http?: { method?: string } };
 };
@@ -117,7 +118,7 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
         const exp = String(Math.floor(Date.now() / 1000) + 3 * 24 * 3600);
         const params = { mode: 'surround', ts, minutes, exp };
         const sig = signParams(secret, params);
-        surroundUrl = `${fnUrl}?mode=surround&ts=${ts}&minutes=${minutes}&exp=${exp}&sig=${sig}`;
+        surroundUrl = `${fnUrl}?mode=surroundPage&ts=${ts}&minutes=${minutes}&exp=${exp}&sig=${sig}`;
     }
 
     const subject = `[${DISPLAY_NAME}] ERROR Alarm`;
@@ -141,8 +142,100 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
     );
 };
 
-// ------- Function URL (HTTP) mode: ?mode=surround -------
+async function handleSurroundPage(event: LambdaUrlEvent) {
+    const q = event.queryStringParameters || {};
+    const { ts, minutes = '15', exp, sig } = q;
+
+    // You can skip signature validation here (safe page), or do it if you prefer
+    const html = `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Request Surrounding Logs</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      margin: 0; padding: 2rem;
+      text-align: center;
+      color: #222;
+    }
+    button {
+      background: #0070f3;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    pre { text-align: left; margin-top: 1rem; font-size: 13px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Surrounding Logs Request</h1>
+  <p>This page allows you to manually request the logs around the alarm time.</p>
+  <button id="reqBtn">Request Logs</button>
+  <pre id="out"></pre>
+
+  <script>
+  const params = ${JSON.stringify({ ts, minutes, exp, sig })};
+  const btn = document.getElementById('reqBtn');
+  const out = document.getElementById('out');
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    out.textContent = 'Requesting logs...';
+    try {
+      const res = await fetch(window.location.origin + window.location.pathname + '?mode=surround', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify(params)
+      });
+      const text = await res.text();
+      out.textContent = '✅ Request sent. Check your email for logs.';
+    } catch (err) {
+      out.textContent = '❌ Error: ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  </script>
+</body>
+</html>
+`;
+    return {
+        statusCode: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8', 'access-control-allow-origin': '*' },
+        body: html
+    };
+}
+
 async function handleHttp(event: LambdaUrlEvent) {
+    const q = event.queryStringParameters || {};
+    const method = event.requestContext?.http?.method || 'GET';
+
+    // Serve the HTML landing page (GET)
+    if (q.mode === 'surroundPage' && method === 'GET') {
+        return handleSurroundPage(event);
+    }
+
+    // Handle actual log request (POST from button)
+    if (q.mode === 'surround' && method === 'POST') {
+        const body = typeof event.body === 'string' ? JSON.parse(event.body) : {};
+        return handleSurroundPost(body);
+    }
+
+    return json(400, { error: 'Unsupported mode' });
+}
+
+// ------- Function URL (HTTP) mode: ?mode=surround -------
+async function handleSurroundPost(event: LambdaUrlEvent) {
     const q = event.queryStringParameters || {};
     if (q.mode !== 'surround') return json(400, { error: 'Unsupported mode' });
 
