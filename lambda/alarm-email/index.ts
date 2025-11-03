@@ -377,7 +377,7 @@ async function fallbackFetchLogs(logGroup: string, startTimeSec: number, endTime
             const lower = msg.toLowerCase();
 
             // rough error-ish check to mimic your Insights query
-            const looksError = lower.includes('error') || lower.includes('exception') || lower.includes('fatal') || lower.includes('warn');
+            const looksError = lower.includes('error') || lower.includes('exception') || lower.includes('fatal');
 
             if (!looksError) continue;
             if (isIgnored(msg)) continue;

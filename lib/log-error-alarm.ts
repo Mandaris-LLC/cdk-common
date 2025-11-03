@@ -93,7 +93,7 @@ export class LogErrorAlarmStack extends Construct {
 
         fn.addToRolePolicy(
             new iam.PolicyStatement({
-                actions: ['logs:StartQuery', 'logs:GetQueryResults', 'logs:StopQuery', 'logs:DescribeLogGroups'],
+                actions: ['logs:StartQuery', 'logs:GetQueryResults', 'logs:StopQuery', 'logs:DescribeLogGroups', 'logs:FilterLogEvents'],
                 resources: ['*']
             })
         );
