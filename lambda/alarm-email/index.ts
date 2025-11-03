@@ -396,7 +396,14 @@ function makeEmailHtml(args: {
     .log-table-wrap { overflow-x:auto; }
     .log-table { border-collapse:collapse; width:100%; font-size:13px; table-layout:fixed; }
     .log-table th, .log-table td { text-align:left; padding:10px; border:1px solid #e5e5e5; vertical-align:top; }
-    .log-table th { background:#f6f7f9; font-weight:700; }
+
+    /* narrow columns */
+    .ts-col { width: 130px; white-space:nowrap; }
+    .stream-col { width: 150px; word-break:break-all; overflow-wrap:anywhere; }
+
+    /* message column should take the rest */
+    .msg-col { width:auto; }
+
     .nowrap { white-space:nowrap; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
     .pre { white-space:pre-wrap; word-break:break-word; overflow-wrap:anywhere; }
@@ -441,9 +448,9 @@ function makeEmailHtml(args: {
         <table class="log-table" role="table" cellpadding="0" cellspacing="0">
           <thead>
             <tr>
-              <th class="nowrap">@timestamp</th>
-              <th>@message</th>
-              <th class="nowrap">@logStream</th>
+              <th class="ts-col">@timestamp</th>
+              <th class="msg-col">@message</th>
+              <th class="stream-col">@logStream</th>
             </tr>
           </thead>
           <tbody>
@@ -472,9 +479,9 @@ function rowsToHtml(rows: Record<string, string>[]) {
             const msgHtml = renderMessageHtml(r['@message'] || '');
             return `
 <tr>
-  <td class="nowrap" style="white-space:nowrap;padding:8px;">${ts}</td>
-  <td style="padding:8px;">${msgHtml}</td>
-  <td class="nowrap" style="white-space:nowrap;padding:8px;">${stream}</td>
+  <td class="ts-col" style="white-space:nowrap;padding:8px;">${ts}</td>
+  <td class="msg-col" style="padding:8px;">${msgHtml}</td>
+  <td class="stream-col" style="padding:8px;">${stream}</td>
 </tr>`;
         })
         .join('');
