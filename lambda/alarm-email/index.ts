@@ -398,7 +398,7 @@ function makeEmailHtml(args: {
     .log-table th, .log-table td { text-align:left; padding:10px; border:1px solid #e5e5e5; vertical-align:top; }
 
     /* narrow columns */
-    .ts-col { width: 130px; white-space:nowrap; }
+    .ts-col { width: 150px; white-space:nowrap; }
     .stream-col { width: 150px; word-break:break-all; overflow-wrap:anywhere; }
 
     /* message column should take the rest */
