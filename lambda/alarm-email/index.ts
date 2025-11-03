@@ -1,4 +1,4 @@
-import { CloudWatchLogsClient, GetQueryResultsCommand, ResultField, StartQueryCommand } from '@aws-sdk/client-cloudwatch-logs';
+import { CloudWatchLogsClient, FilterLogEventsCommand, GetQueryResultsCommand, ResultField, StartQueryCommand } from '@aws-sdk/client-cloudwatch-logs';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SendEmailCommand, SESClient } from '@aws-sdk/client-ses';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
@@ -303,6 +303,7 @@ async function runLogsQueryWithRetryUntilResults(
 ): Promise<Record<string, string>[]> {
     const deadline = Date.now() + maxWaitMs;
     let attempt = 0;
+
     while (true) {
         attempt++;
         const rows = await runLogsQuery(logGroup, startTime, endTime, queryString);
@@ -313,18 +314,26 @@ async function runLogsQueryWithRetryUntilResults(
 
         const remaining = context.getRemainingTimeInMillis?.() ?? 0;
         if (remaining < pollIntervalMs + 3000) {
-            console.warn(`⏳ Stopping retry: only ${remaining}ms left.`);
-            return [];
+            console.warn(`⏳ Stopping retry: only ${remaining}ms left. Will try fallback.`);
+            break;
         }
 
         if (Date.now() > deadline) {
-            console.warn(`⏳ Stopping retry after ${maxWaitMs / 1000}s (no logs yet).`);
-            return [];
+            console.warn(`⏳ Stopping retry after ${maxWaitMs / 1000}s (no logs yet). Will try fallback.`);
+            break;
         }
 
         console.log(`No logs yet (attempt ${attempt}). Retrying in ${pollIntervalMs}ms...`);
         await sleep(pollIntervalMs);
     }
+
+    // --- FALLBACK: direct CloudWatch Logs scan for the same window ---
+    console.log('🔁 Falling back to FilterLogEvents for window', { startTime, endTime });
+    const fallbackRows = await fallbackFetchLogs(logGroup, startTime, endTime);
+    if (fallbackRows.length === 0) {
+        console.log('⚪ Fallback also returned 0 rows.');
+    }
+    return fallbackRows;
 }
 
 // ------- Logs helpers -------
@@ -333,6 +342,62 @@ async function runLogsQuery(logGroup: string, startTime: number, endTime: number
     const queryId = startResp.queryId!;
     const results = await waitForResults(queryId);
     return results.slice(0, 200).map((r) => rowToObj(r)); // cap for email length
+}
+
+async function fallbackFetchLogs(logGroup: string, startTimeSec: number, endTimeSec: number): Promise<Record<string, string>[]> {
+    // FilterLogEvents expects ms
+    const startTime = startTimeSec * 1000;
+    const endTime = endTimeSec * 1000;
+
+    const matched: Record<string, string>[] = [];
+    let nextToken: string | undefined = undefined;
+    const maxToCollect = 200;
+
+    // we want roughly the same semantics as the Insight query:
+    // messages that look like errors/warnings, and NOT in IGNORE_PATTERNS
+    const isIgnored = (msg: string) => {
+        const lower = msg.toLowerCase();
+        return IGNORE_PATTERNS.some((p) => lower.includes(p.toLowerCase()));
+    };
+
+    do {
+        const res = await logsClient.send(
+            new FilterLogEventsCommand({
+                logGroupName: logGroup,
+                startTime,
+                endTime,
+                nextToken,
+                limit: 1000 // we filter in-memory, so grab a chunk
+            })
+        );
+
+        const events = res.events ?? [];
+        for (const ev of events) {
+            const msg = ev.message ?? '';
+            const lower = msg.toLowerCase();
+
+            // rough error-ish check to mimic your Insights query
+            const looksError = lower.includes('error') || lower.includes('exception') || lower.includes('fatal') || lower.includes('warn');
+
+            if (!looksError) continue;
+            if (isIgnored(msg)) continue;
+
+            matched.push({
+                '@timestamp': ev.timestamp ? new Date(ev.timestamp).toISOString() : '',
+                '@message': msg,
+                '@logStream': ev.logStreamName ?? ''
+            });
+
+            if (matched.length >= maxToCollect) break;
+        }
+
+        nextToken = res.nextToken;
+    } while (nextToken && matched.length < maxToCollect);
+
+    // sort newest first, like your table
+    matched.sort((a, b) => (a['@timestamp'] > b['@timestamp'] ? -1 : 1));
+
+    return matched.slice(0, maxToCollect);
 }
 
 async function waitForResults(queryId: string) {
