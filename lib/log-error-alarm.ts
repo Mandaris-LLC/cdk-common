@@ -13,7 +13,7 @@ import * as subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 
-export interface LogErrorAlarmStackProps extends cdk.StackProps {
+export interface LogErrorAlarmStackProps {
     logGroupName: string;
     namespace: string;
     displayName: string;
