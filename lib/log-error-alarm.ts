@@ -17,7 +17,7 @@ export interface LogErrorAlarmStackProps {
     logGroupName: string;
     namespace: string;
     displayName: string;
-    notifcationEmail: string;
+    notificationEmail: string;
     alarmThreshold?: number;
     alarmEvaluationPeriods?: number;
     ignorePatterns?: string[];
@@ -68,7 +68,7 @@ export class LogErrorAlarmStack extends Construct {
             displayName: `${props.displayName}-ErrorAlarmTopic`
         });
 
-        fallbackTopic.addSubscription(new subscriptions.EmailSubscription(props.notifcationEmail));
+        fallbackTopic.addSubscription(new subscriptions.EmailSubscription(props.notificationEmail));
 
         const urlParameterName = `/alerts/${id}/function-url`;
 
@@ -82,7 +82,7 @@ export class LogErrorAlarmStack extends Construct {
             environment: {
                 LOG_GROUP_NAME: props.logGroupName,
                 DISPLAY_NAME: props.displayName.replace(/-/g, ' '),
-                NOTIFY_EMAIL: props.notifcationEmail,
+                NOTIFY_EMAIL: props.notificationEmail,
                 EMAIL_FRPOM: `${props.displayName.replace(/-/g, ' ')} <no-reply@${props.domain}>`,
                 IGNORE_PATTERNS: JSON.stringify(props.ignorePatterns ?? []),
                 LOOKBACK_MINUTES: String(props.lookbackMinutes ?? 5),

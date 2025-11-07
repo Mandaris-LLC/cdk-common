@@ -10,7 +10,7 @@ import { Construct } from 'constructs';
 
 interface EbCpuAlarmStackProps {
     ebEnv: eb.CfnEnvironment;
-    notifcationEmail?: string;
+    notificationEmail?: string;
     cpuThresholdPercent?: number;
 }
 
@@ -80,11 +80,11 @@ export class EbCpuAlarmStack extends Construct {
             alarmDescription: `CPU utilization >= ${threshold}% for EB environment ${props.ebEnv.environmentName}`
         });
 
-        if (props.notifcationEmail) {
+        if (props.notificationEmail) {
             const topic = new sns.Topic(this, 'EbCpuHighAlertsTopic', {
                 displayName: `CPU High Alerts for ${props.ebEnv.environmentName?.replace(/-/g, ' ')}`
             });
-            topic.addSubscription(new subscriptions.EmailSubscription(props.notifcationEmail));
+            topic.addSubscription(new subscriptions.EmailSubscription(props.notificationEmail));
             alarm.addAlarmAction(new cwActions.SnsAction(topic));
         }
     }
