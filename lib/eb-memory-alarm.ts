@@ -60,7 +60,7 @@ export class EbMemoryAlarmStack extends Construct {
         const asgName = asgLookup.getResponseField('AutoScalingGroups.0.AutoScalingGroupName');
 
         const memoryMetric = new cloudwatch.Metric({
-            namespace: `/aws/elasticbeanstalk/${props.ebEnv.environmentName}`,
+            namespace: `/AWS/EC2`,
             metricName: 'mem_used_percent',
             statistic: 'Maximum',
             period: Duration.minutes(1),
