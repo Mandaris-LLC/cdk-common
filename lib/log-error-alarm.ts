@@ -104,6 +104,13 @@ export class LogErrorAlarmStack extends Construct {
             })
         );
 
+        fn.addToRolePolicy(
+            new iam.PolicyStatement({
+                actions: ['cloudwatch:SetAlarmState'],
+                resources: [alarm.alarmArn]
+            })
+        );
+
         const linkSecret = new secrets.Secret(this, `${id}-AlarmLinkSecret`, {
             description: 'HMAC secret for alarm function URL links'
         });

@@ -1,3 +1,4 @@
+import { CloudWatchClient, SetAlarmStateCommand } from '@aws-sdk/client-cloudwatch';
 import { CloudWatchLogsClient, FilterLogEventsCommand, GetQueryResultsCommand, ResultField, StartQueryCommand } from '@aws-sdk/client-cloudwatch-logs';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { SendEmailCommand, SESClient } from '@aws-sdk/client-ses';
@@ -9,6 +10,7 @@ const logsClient = new CloudWatchLogsClient({});
 const ses = new SESClient({});
 const secrets = new SecretsManagerClient({});
 const ssm = new SSMClient({});
+const cw = new CloudWatchClient({});
 
 // ------- Env -------
 const LOG_GROUP_NAME = process.env.LOG_GROUP_NAME!;
@@ -80,6 +82,14 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
     // EventBridge (Alarm)
     const alarmEvt = event as AlarmEvent;
     if (alarmEvt.detail.state.value !== 'ALARM') return;
+
+    await cw.send(
+        new SetAlarmStateCommand({
+            AlarmName: alarmEvt.detail.alarmName,
+            StateValue: 'OK',
+            StateReason: 'Reset by alarm handler after notification'
+        })
+    );
 
     console.log(`Processing alarm ${alarmEvt.detail.alarmName}...`);
     console.log(event);
