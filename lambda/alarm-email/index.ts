@@ -77,6 +77,16 @@ async function getFunctionUrl(): Promise<string | null> {
     return FUNCTION_URL_CACHE!;
 }
 
+const resetAlarm = (alarmEvt: AlarmEvent) => {
+    return cw.send(
+        new SetAlarmStateCommand({
+            AlarmName: alarmEvt.detail.alarmName,
+            StateValue: 'OK',
+            StateReason: 'Reset by alarm handler after notification'
+        })
+    );
+};
+
 // ------- Handler -------
 export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { getRemainingTimeInMillis: () => number }) => {
     // Function URL path (HTTP GET)
@@ -93,6 +103,7 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
     const datapointKeys: string[] = (reasonData?.evaluatedDatapoints ?? []).map((dp: any) => `${alarmEvt.detail.alarmName}:${dp.timestamp}`);
     if (datapointKeys.length > 0 && datapointKeys.every((k) => seenDatapoints.has(k))) {
         console.log(`Skipping duplicate alarm ${alarmEvt.detail.alarmName}: all datapoints already processed`);
+        await resetAlarm(alarmEvt);
         return;
     }
     datapointKeys.forEach((k) => seenDatapoints.add(k));
@@ -157,13 +168,7 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
         })
     );
 
-    await cw.send(
-        new SetAlarmStateCommand({
-            AlarmName: alarmEvt.detail.alarmName,
-            StateValue: 'OK',
-            StateReason: 'Reset by alarm handler after notification'
-        })
-    );
+    await resetAlarm(alarmEvt);
 
     return;
 };
