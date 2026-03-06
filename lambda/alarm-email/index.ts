@@ -6,11 +6,11 @@ import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import crypto from 'crypto';
 
 // ------- AWS clients -------
+const cw = new CloudWatchClient({});
 const logsClient = new CloudWatchLogsClient({});
 const ses = new SESClient({});
 const secrets = new SecretsManagerClient({});
 const ssm = new SSMClient({});
-const cw = new CloudWatchClient({});
 
 // ------- Env -------
 const LOG_GROUP_NAME = process.env.LOG_GROUP_NAME!;
@@ -37,6 +37,7 @@ type AlarmEvent = {
         state: {
             value: 'ALARM' | 'OK' | 'INSUFFICIENT_DATA';
             reason: string;
+            reasonData?: string; // JSON: { evaluatedDatapoints: [{ timestamp, value, ... }] }
             timestamp: string;
         };
         previousState: { value: string };
@@ -44,6 +45,10 @@ type AlarmEvent = {
         alarmArn: string;
     };
 };
+
+// Deduplication: skip re-triggers caused by the same evaluated datapoints
+// (persists across warm Lambda invocations within the same container)
+const seenDatapoints = new Set<string>();
 
 type LambdaUrlEvent = {
     version: '2.0';
@@ -83,13 +88,14 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
     const alarmEvt = event as AlarmEvent;
     if (alarmEvt.detail.state.value !== 'ALARM') return;
 
-    await cw.send(
-        new SetAlarmStateCommand({
-            AlarmName: alarmEvt.detail.alarmName,
-            StateValue: 'OK',
-            StateReason: 'Reset by alarm handler after notification'
-        })
-    );
+    // Deduplicate by evaluatedDatapoints timestamps — same datapoints = same error window
+    const reasonData = alarmEvt.detail.state.reasonData ? JSON.parse(alarmEvt.detail.state.reasonData) : null;
+    const datapointKeys: string[] = (reasonData?.evaluatedDatapoints ?? []).map((dp: any) => `${alarmEvt.detail.alarmName}:${dp.timestamp}`);
+    if (datapointKeys.length > 0 && datapointKeys.every((k) => seenDatapoints.has(k))) {
+        console.log(`Skipping duplicate alarm ${alarmEvt.detail.alarmName}: all datapoints already processed`);
+        return;
+    }
+    datapointKeys.forEach((k) => seenDatapoints.add(k));
 
     console.log(`Processing alarm ${alarmEvt.detail.alarmName}...`);
     console.log(event);
@@ -143,13 +149,23 @@ export const handler = async (event: AlarmEvent | LambdaUrlEvent, context: { get
         surroundUrl
     });
 
-    return ses.send(
+    await ses.send(
         new SendEmailCommand({
             Destination: { ToAddresses: [NOTIFY_EMAIL] },
             Message: { Subject: { Data: subject }, Body: { Html: { Data: htmlBody } } },
             Source: EMAIL_FROM
         })
     );
+
+    await cw.send(
+        new SetAlarmStateCommand({
+            AlarmName: alarmEvt.detail.alarmName,
+            StateValue: 'OK',
+            StateReason: 'Reset by alarm handler after notification'
+        })
+    );
+
+    return;
 };
 
 async function handleSurroundPage(event: LambdaUrlEvent) {
