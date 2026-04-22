@@ -50,7 +50,6 @@ export class EbCpuAlarmStack extends Construct {
                 physicalResourceId: PhysicalResourceId.of(`${props.ebEnv.logicalId}-ASG-Id`)
             },
             installLatestAwsSdk: false,
-            functionName: `${id}-AsgLookupFn`,
             timeout: Duration.minutes(1),
             role: lookupRole
         });
