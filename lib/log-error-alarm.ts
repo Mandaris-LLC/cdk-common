@@ -70,7 +70,7 @@ export class LogErrorAlarmStack extends Construct {
 
         fallbackTopic.addSubscription(new subscriptions.EmailSubscription(props.notificationEmail));
 
-        const urlParameterName = `/alerts/${id}/function-url`;
+        const urlParameterName = `/alerts/${props.displayName}/${id}/function-url`;
 
         const fn = new node.NodejsFunction(this, `${id}-AlarmFormatterLambda`, {
             runtime: lambda.Runtime.NODEJS_20_X,
