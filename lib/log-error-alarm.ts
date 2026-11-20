@@ -125,6 +125,8 @@ export class LogErrorAlarmStack extends Construct {
 
         new ssm.StringParameter(this, `${id}-AlarmFormatterFnUrlParam`, {
             parameterName: urlParameterName,
+            // name always starts with '/', but may contain tokens (e.g. a Lambda functionName), so CDK can't infer this
+            simpleName: false,
             stringValue: fnUrl.url
         });
 
